@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi Bottleneck Arus Keluar Sepeda Motor — Gerbang Keluar Parkir UPI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes pulse-danger {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55);
+      }
+      50% {
+        box-shadow: 0 0 0 7px rgba(239, 68, 68, 0);
+      }
+    }
+    .badge-bottleneck {
+      animation: pulse-danger 1.4s infinite;
+    }
+    /* Custom subtle scrollbar if needed on very small screens */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-slate-950 text-slate-100">
+
+  <!-- HEADER BAR -->
+  <header class="flex-none bg-slate-900/95 border-b border-slate-800 px-3 lg:px-5 py-2 flex flex-wrap items-center justify-between gap-2 z-20 shadow-md">
+    <!-- Left: Title & Empirical Context -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-600 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-950/50 flex-shrink-0">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white truncate">
+            Simulasi Bottleneck Arus Keluar Sepeda Motor — Gerbang Keluar Parkir UPI
+          </h1>
+          <span class="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+            Data Empiris Lapangan (10 Interval)
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-400">
+          <span>Total Observasi: <strong class="text-slate-200 font-mono-num">1.970</strong> kendaraan</span>
+          <span class="text-slate-600">•</span>
+          <span>Kapasitas Teoritis (3 Gate): <strong class="text-slate-200 font-mono-num">5.400</strong> kendaraan</span>
+          <span class="text-slate-600">•</span>
+          <span>Rata-rata Utilisasi Gate: <strong class="text-emerald-400 font-mono-num">36,48%</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Live Clock & Interval Indicator -->
+    <div class="flex items-center gap-2.5 bg-slate-950/90 border border-slate-800 rounded-xl px-3 py-1.5">
+      <div class="flex flex-col">
+        <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Waktu Observasi</span>
+        <div class="flex items-center gap-2">
+          <span id="live-clock" class="text-sm sm:text-base font-bold font-mono-num text-amber-400">15:05</span>
+          <span id="interval-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700 font-mono-num">
+            Interval 1/10 (15.05–15.20)
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Simulation Controls & Presets -->
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Play / Pause -->
+      <button id="btn-play-pause" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white transition shadow-sm cursor-pointer">
+        <svg id="icon-pause" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+          <path fill-rule="evenodd" d="M6 4a1 1 0 011 1v10a1 1 0 11-2 0V5a1 1 0 011-1zm7 0a1 1 0 011 1v10a1 1 0 11-2 0V5a1 1 0 011-1z" clip-rule="evenodd"/>
+        </svg>
+        <svg id="icon-play" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 20 20">
+          <path fill-rule="evenodd" d="M6.5 4.5a1 1 0 011.53-.848l8 5a1 1 0 010 1.696l-8 5A1 1 0 016.5 14.5v-10z" clip-rule="evenodd"/>
+        </svg>
+        <span id="label-play-pause">Jeda</span>
+      </button>
+
+      <!-- Restart -->
+      <button id="btn-restart" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition cursor-pointer" title="Ulangi dari Interval 1">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span>Ulangi</span>
+      </button>
+
+      <!-- Speed Selector -->
+      <div class="flex items-center bg-slate-800/90 border border-slate-700 rounded-lg p-0.5 text-[11px]">
+        <span class="px-1.5 text-slate-400 hidden sm:inline">Kecepatan:</span>
+        <button data-speed="0.5" class="speed-btn px-2 py-1 rounded-md font-mono-num font-semibold text-slate-300 hover:text-white transition cursor-pointer">0.5x</button>
+        <button data-speed="1" class="speed-btn px-2 py-1 rounded-md font-mono-num font-semibold bg-sky-600 text-white shadow-sm transition cursor-pointer">1x</button>
+        <button data-speed="2" class="speed-btn px-2 py-1 rounded-md font-mono-num font-semibold text-slate-300 hover:text-white transition cursor-pointer">2x</button>
+      </div>
+
+      <!-- Quick Jump Presets -->
+      <div class="hidden md:flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-0.5 text-[11px]">
+        <button data-jump="0" class="preset-btn px-2 py-1 rounded-md font-medium bg-slate-800 text-sky-300 border border-sky-500/40 transition cursor-pointer">15.05 (Awal)</button>
+        <button data-jump="2" class="preset-btn px-2 py-1 rounded-md font-medium text-slate-300 hover:bg-slate-800 transition cursor-pointer">15.35 (Puncak 1)</button>
+        <button data-jump="5" class="preset-btn px-2 py-1 rounded-md font-medium text-slate-300 hover:bg-slate-800 transition cursor-pointer">16.20 (Puncak 2)</button>
+        <button data-jump="9" class="preset-btn px-2 py-1 rounded-md font-medium text-slate-300 hover:bg-slate-800 transition cursor-pointer">17.20 (Akhir)</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MOBILE/TABLET PRESET BAR (visible below md) -->
+  <div class="flex md:hidden items-center justify-between gap-1 bg-slate-900 border-b border-slate-800 px-3 py-1.5 text-[11px] overflow-x-auto flex-none">
+    <span class="text-slate-400 font-medium flex-shrink-0">Lompat ke:</span>
+    <div class="flex items-center gap-1">
+      <button data-jump="0" class="preset-btn px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-sky-500/40 whitespace-nowrap">15.05 (Awal)</button>
+      <button data-jump="2" class="preset-btn px-2 py-0.5 rounded text-slate-300 bg-slate-800/50 whitespace-nowrap">15.35 (Puncak 1)</button>
+      <button data-jump="5" class="preset-btn px-2 py-0.5 rounded text-slate-300 bg-slate-800/50 whitespace-nowrap">16.20 (Puncak 2)</button>
+      <button data-jump="9" class="preset-btn px-2 py-0.5 rounded text-slate-300 bg-slate-800/50 whitespace-nowrap">17.20 (Akhir)</button>
+    </div>
+  </div>
+
+  <!-- TOP 65%: 2D TOP-DOWN TRAFFIC SIMULATION CANVAS -->
+  <main id="sim-container" class="relative flex-1 w-full min-h-[220px] bg-slate-950 overflow-hidden select-none">
+    <canvas id="sim-canvas" class="block w-full h-full"></canvas>
+
+    <!-- Floating Badge 1: Gate Utilization Status (Positioned dynamically above the 3 Gates) -->
+    <div id="gate-badge" class="absolute top-3 left-[17%] -translate-x-1/2 z-10 pointer-events-none transition-all duration-300">
+      <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 backdrop-blur-md border border-emerald-500/50 shadow-lg shadow-emerald-950/40">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="gate-badge-text" class="text-xs sm:text-sm font-bold text-emerald-300 whitespace-nowrap font-mono-num">
+          Utilisasi 3 Gate: 25,00% (Aman)
+        </span>
+      </div>
+    </div>
+
+    <!-- Floating Badge 2: Merge Zone Bottleneck Status (Positioned dynamically above Merge Zone) -->
+    <div id="merge-badge" class="absolute top-3 left-[56%] -translate-x-1/2 z-10 pointer-events-none transition-all duration-300">
+      <div id="merge-badge-pill" class="flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/90 backdrop-blur-md border border-emerald-500/50 shadow-lg transition-colors duration-300">
+        <span id="merge-badge-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span id="merge-badge-text" class="text-xs sm:text-sm font-bold text-emerald-300 whitespace-nowrap">
+          Status Merge Zone: Lancar
+        </span>
+      </div>
+    </div>
+
+    <!-- Live Telemetry Overlay Card (Bottom-Left of Canvas) -->
+    <div class="absolute bottom-3 left-3 z-10 pointer-events-none bg-slate-900/88 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-2 shadow-xl max-w-[92vw]">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1.5 text-[11px]">
+        <div>
+          <div class="text-slate-400">Kedatangan Interval</div>
+          <div class="font-bold text-white font-mono-num text-xs sm:text-sm">
+            <span id="stat-arrivals">135</span> <span class="text-[10px] font-normal text-slate-400">kend/15m</span>
+          </div>
+        </div>
+        <div>
+          <div class="text-slate-400">Kapasitas 3 Gate</div>
+          <div class="font-bold text-emerald-400 font-mono-num text-xs sm:text-sm">
+            540 <span class="text-[10px] font-normal text-slate-400">kend/15m</span>
+          </div>
+        </div>
+        <div>
+          <div class="text-slate-400">Kecepatan Merge Zone</div>
+          <div class="font-bold font-mono-num text-xs sm:text-sm" id="stat-merge-speed-wrap">
+            <span id="stat-merge-speed" class="text-emerald-400">24,5</span> <span class="text-[10px] font-normal text-slate-400">km/jam</span>
+          </div>
+        </div>
+        <div>
+          <div class="text-slate-400">Antrean Penyempitan</div>
+          <div class="font-bold font-mono-num text-xs sm:text-sm">
+            <span id="stat-queue" class="text-slate-200">0</span> <span class="text-[10px] font-normal text-slate-400">motor melambat</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visual Legend Pill (Bottom-Right of Canvas) -->
+    <div class="hidden lg:flex items-center gap-3 absolute bottom-3 right-3 z-10 pointer-events-none bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-1.5 text-[11px] text-slate-300">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-1.5 rounded-sm bg-red-500 shadow-[0_0_6px_#ef4444]"></span>
+        <span>Lampu Rem</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]"></span>
+        <span>Sein Gabung (Zipper)</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-500/60 border border-rose-400"></span>
+        <span>Heatmap Kepadatan</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- BOTTOM 35%: SYNCHRONIZED EMPIRICAL ANALYTICS DASHBOARD -->
+  <section class="flex-none h-[36vh] min-h-[210px] max-h-[300px] bg-slate-900 border-t border-slate-800 px-3 lg:px-5 py-2.5 flex flex-col lg:flex-row gap-3 overflow-hidden">
+    
+    <!-- Left / Main: Interactive Bar + Line Chart for All 10 Intervals -->
+    <div class="flex-1 flex flex-col bg-slate-950/80 border border-slate-800/90 rounded-xl p-2.5 min-w-0 min-h-0 relative">
+      <div class="flex-none flex flex-wrap items-center justify-between gap-2 mb-1 px-1">
+        <div class="flex items-center gap-2">
+          <h2 class="text-xs sm:text-sm font-bold text-slate-100">
+            Profil Empiris Kedatangan &amp; Utilisasi Gate (15.05 – 17.35 WIB)
+          </h2>
+          <span class="hidden sm:inline text-[11px] text-slate-400">(Klik batang interval untuk melompat)</span>
+        </div>
+        <div class="flex items-center gap-3 text-[11px]">
+          <span class="flex items-center gap-1.5 text-slate-300">
+            <span class="w-2.5 h-2.5 rounded-sm bg-sky-500 inline-block"></span>
+            Kedatangan (kendaraan)
+          </span>
+          <span class="flex items-center gap-1.5 text-slate-300">
+            <span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span>
+            Zona Bottleneck (&gt;205 kend)
+          </span>
+          <span class="flex items-center gap-1.5 text-amber-300">
+            <span class="w-3 h-0.5 bg-amber-400 inline-block"></span>
+            Utilisasi 3 Gate (%)
+          </span>
+        </div>
+      </div>
+
+      <!-- Responsive Chart Canvas Wrapper -->
+      <div id="chart-wrapper" class="relative flex-1 w-full min-h-[120px]">
+        <canvas id="chart-canvas" class="block w-full h-full cursor-pointer"></canvas>
+      </div>
+    </div>
+
+    <!-- Right: Academic Analysis & Empirical Comparison Card -->
+    <div class="hidden md:flex lg:w-[330px] xl:w-[370px] flex-shrink-0 flex-col justify-between bg-slate-950/80 border border-slate-800/90 rounded-xl p-3 text-xs overflow-y-auto">
+      <div>
+        <div class="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-2">
+          <span class="font-bold text-slate-100 uppercase tracking-wider text-[11px]">Analisis Kinerja Sistem</span>
+          <span id="analysis-tag" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Kondisi Normal
+          </span>
+        </div>
+
+        <!-- Comparison Bars: Gate Capacity vs Merge Bottleneck -->
+        <div class="space-y-2.5">
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-300 font-medium">Beban 3 Gate Keluar (Kap. 540)</span>
+              <span id="bar-gate-label" class="font-mono-num font-bold text-emerald-400">25,00% (Aman)</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="bar-gate-fill" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 25%"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-300 font-medium">Beban Penyempitan 3→2 Lajur</span>
+              <span id="bar-merge-label" class="font-mono-num font-bold text-emerald-400">67% (Lancar)</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="bar-merge-fill" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 67%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Academic Takeaway Box -->
+      <div class="mt-2 bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 text-[11px] leading-relaxed text-slate-300">
+        <p id="academic-insight">
+          <strong class="text-sky-400">Temuan Empiris:</strong> Meski puncak arus mencapai <strong class="text-white">253 motor</strong> (Puncak 1) &amp; <strong class="text-white">228 motor</strong> (Puncak 2), utilisasi 3 gate tetap <strong class="text-emerald-400">&lt; 47% (Aman)</strong>. Kemacetan murni dipicu penyempitan geometrik <strong class="text-rose-400">3 lajur menjadi 2 lajur</strong>.
+        </p>
+      </div>
+    </div>
+
+  </section>
+
+  <script>
+    /**
+     * ============================================================================
+     * EMPIRICAL DATASET & SIMULATION CONFIGURATION
+     * ============================================================================
+     */
+    const EMPIRICAL_DATA = [
+      { id: 1, label: "15.05-15.20", startMin: 15 * 60 + 5, endMin: 15 * 60 + 20, arrivals: 135, utilization: 25.00, peak: "" },
+      { id: 2, label: "15.20-15.35", startMin: 15 * 60 + 20, endMin: 15 * 60 + 35, arrivals: 202, utilization: 37.41, peak: "" },
+      { id: 3, label: "15.35-15.50", startMin: 15 * 60 + 35, endMin: 15 * 60 + 50, arrivals: 253, utilization: 46.85, peak: "Puncak 1" },
+      { id: 4, label: "15.50-16.05", startMin: 15 * 60 + 50, endMin: 16 * 60 + 5, arrivals: 210, utilization: 38.89, peak: "" },
+      { id: 5, label: "16.05-16.20", startMin: 16 * 60 + 5, endMin: 16 * 60 + 20, arrivals: 225, utilization: 41.67, peak: "" },
+      { id: 6, label: "16.20-16.35", startMin: 16 * 60 + 20, endMin: 16 * 60 + 35, arrivals: 228, utilization: 42.22, peak: "Puncak 2" },
+      { id: 7, label: "16.35-16.50", startMin: 16 * 60 + 35, endMin: 16 * 60 + 50, arrivals: 207, utilization: 38.33, peak: "" },
+      { id: 8, label: "16.50-17.05", startMin: 16 * 60 + 50, endMin: 17 * 60 + 5, arrivals: 193, utilization: 35.74, peak: "" },
+      { id: 9, label: "17.05-17.20", startMin: 17 * 60 + 5, endMin: 17 * 60 + 20, arrivals: 168, utilization: 31.12, peak: "" },
+      { id: 10, label: "17.20-17.35", startMin: 17 * 60 + 20, endMin: 17 * 60 + 35, arrivals: 149, utilization: 25.59, peak: "" }
+    ];
+
+    const INTERVAL_DURATION_SEC = 7.0; // Each 15-min interval compressed to 7 seconds at 1x
+    const VISUAL_SPAWN_SCALE = 0.24;   // Proportional visual scaling matching exact empirical ratios
+
+    const BIKE_COLORS = ["#38bdf8", "#f43f5e", "#f59e0b", "#10b981", "#a855f7", "#e2e8f0", "#fb923c"];
+    const HELMET_COLORS = ["#f8fafc", "#0f172a", "#dc2626", "#2563eb", "#facc15", "#14b8a6"];
+
+    const state = {
+      isPlaying: true,
+      speedMultiplier: 1,
+      currentIntervalIdx: 0,
+      intervalElapsedSec: 0,
+      motorcycles: [],
+      nextVehicleId: 1,
+      spawnAccumulator: 0,
+      gateArmAngles: [0, 0, 0],
+      blinkTimer: 0,
+      mergeDensityScore: 0.15,
+      mergeAvgSpeedKmh: 25.0,
+      queuedVehiclesCount: 0,
+      hoveredBarIdx: -1
+    };
+
+    // Canvas & Context Initialization
+    const simContainer = document.getElementById("sim-container");
+    const simCanvas = document.getElementById("sim-canvas");
+    const simCtx = simCanvas.getContext("2d");
+
+    const chartWrapper = document.getElementById("chart-wrapper");
+    const chartCanvas = document.getElementById("chart-canvas");
+    const chartCtx = chartCanvas.getContext("2d");
+
+    let simW = 0;
+    let simH = 0;
+    let chartW = 0;
+    let chartH = 0;
+    let barHitboxes = [];
+
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      if (simContainer && simCanvas) {
+        const simRect = simContainer.getBoundingClientRect();
+        simW = Math.max(300, simRect.width);
+        simH = Math.max(200, simRect.height);
+        simCanvas.width = Math.floor(simW * dpr);
+        simCanvas.height = Math.floor(simH * dpr);
+        simCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      if (chartWrapper && chartCanvas) {
+        const chartRect = chartWrapper.getBoundingClientRect();
+        chartW = Math.max(260, chartRect.width);
+        chartH = Math.max(110, chartRect.height);
+        chartCanvas.width = Math.floor(chartW * dpr);
+        chartCanvas.height = Math.floor(chartH * dpr);
+        chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      updateFloatingBadgePositions();
+      renderSimulation();
+      renderChart();
+    }
+
+    /**
+     * ============================================================================
+     * ROAD GEOMETRY HELPERS (RESPONSIVE COORDINATE SYSTEM: 3 GATES -> 2 EXIT LANES)
+     * ============================================================================
+     */
+    function getGeometry() {
+      const centerY = simH * 0.53;
+      const laneGap = Math.max(26, Math.min(44, simH * 0.135));
+      const exitLaneGap = laneGap * 0.92; // Vertical spacing between the 2 parallel exit lanes
+      const singleLaneHalfW = Math.max(15, Math.min(22, exitLaneGap * 0.48));
+
+      // Horizontal X milestones (normalized to simW)
+      const xSpawn = -25;
+      const xApproachSplit = simW * 0.11;
+      const xGateBooth = simW * 0.24;     // 3 Barrier Gates here
+      const xGateExit = simW * 0.31;      // End of gate island dividers
+      const xMergeStart = simW * 0.36;    // Cones begin funneling 3 -> 2
+      const xMergeThroat = simW * 0.68;   // Funnel completes into 2 parallel exit lanes
+      const xExitEnd = simW + 40;
+
+      // Y positions of the 3 parallel gate lanes (Lane 0 = Top, Lane 1 = Center, Lane 2 = Bottom)
+      const laneYs = [
+        centerY - laneGap,
+        centerY,
+        centerY + laneGap
+      ];
+
+      // Y positions of the 2 parallel exit lanes (Exit 0 = Upper Exit Lane, Exit 1 = Lower Exit Lane)
+      const exitLaneYs = [
+        centerY - exitLaneGap * 0.5,
+        centerY + exitLaneGap * 0.5
+      ];
+
+      return {
+        centerY,
+        laneGap,
+        exitLaneGap,
+        singleLaneHalfW,
+        xSpawn,
+        xApproachSplit,
+        xGateBooth,
+        xGateExit,
+        xMergeStart,
+        xMergeThroat,
+        xExitEnd,
+        laneYs,
+        exitLaneYs
+      };
+    }
+
+    function updateFloatingBadgePositions() {
+      const geo = getGeometry();
+      const gateBadge = document.getElementById("gate-badge");
+      const mergeBadge = document.getElementById("merge-badge");
+      if (gateBadge && simW > 0) {
+        gateBadge.style.left = `${geo.xGateBooth}px`;
+      }
+      if (mergeBadge && simW > 0) {
+        mergeBadge.style.left = `${(geo.xMergeStart + geo.xMergeThroat) * 0.52}px`;
+      }
+    }
+
+    /**
+     * Computes target Y coordinate for a motorcycle transitioning from its gate lane (`laneIdx`)
+     * into its assigned exit lane (`exitLane`: 0 = upper exit lane, 1 = lower exit lane)
+     */
+    function getTargetYForMotorcycle(m, x, geo) {
+      const baseY = geo.laneYs[m.lane];
+      const destY = geo.exitLaneYs[m.exitLane];
+      if (x <= geo.xMergeStart) {
+        return baseY;
+      }
+      if (x >= geo.xMergeThroat) {
+        return destY;
+      }
+      // Smooth S-curve (cosine interpolation) funneling 3 lanes into 2 exit lanes
+      const t = (x - geo.xMergeStart) / (geo.xMergeThroat - geo.xMergeStart);
+      const smoothT = 0.5 - 0.5 * Math.cos(Math.PI * t);
+      return baseY + (destY - baseY) * smoothT;
+    }
+
+    /**
+     * ============================================================================
+     * MOTORCYCLE SPAWNING & MICROSCOPIC TRAFFIC PHYSICS (3 LANES -> 2 LANES)
+     * ============================================================================
+     */
+    function pickExitLaneForGate(gateLane) {
+      // Gate 0 (top) feeds upper exit lane (0); Gate 2 (bottom) feeds lower exit lane (1);
+      // Gate 1 (middle) dynamically splits between upper (0) and lower (1) exit lanes
+      if (gateLane === 0) return 0;
+      if (gateLane === 2) return 1;
+      return (state.nextVehicleId % 2 === 0) ? 0 : 1;
+    }
+
+    function spawnMotorcycle(geo) {
+      // Pick lane with least congested entry behind gate
+      const laneCounts = [0, 0, 0];
+      for (const m of state.motorcycles) {
+        if (m.x < geo.xGateExit) {
+          laneCounts[m.lane]++;
+        }
+      }
+      // Slight preference for balanced distribution across all 3 gates
+      let bestLanes = [0, 1, 2];
+      bestLanes.sort((a, b) => laneCounts[a] - laneCounts[b] + (Math.random() - 0.5) * 0.6);
+      const lane = bestLanes[0];
+
+      // Check minimum safe spawn clearance
+      const spawnX = geo.xSpawn - Math.random() * 14;
+      for (const m of state.motorcycles) {
+        if (m.lane === lane && Math.abs(m.x - spawnX) < 32) {
+          return false; // Too close to spawn right now
+        }
+      }
+
+      const exitLane = pickExitLaneForGate(lane);
+      const baseDesiredSpeed = (simW * 0.165) * (0.94 + Math.random() * 0.12); // px/sec
+
+      state.motorcycles.push({
+        id: state.nextVehicleId++,
+        lane,
+        exitLane,
+        x: spawnX,
+        y: geo.laneYs[lane],
+        angle: 0,
+        speed: baseDesiredSpeed * 0.85,
+        desiredSpeed: baseDesiredSpeed,
+        braking: false,
+        blinker: false,
+        gateTapped: false,
+        tapTimer: 0,
+        color: BIKE_COLORS[Math.floor(Math.random() * BIKE_COLORS.length)],
+        helmetColor: HELMET_COLORS[Math.floor(Math.random() * HELMET_COLORS.length)],
+        length: 20,
+        width: 9
+      });
+      return true;
+    }
+
+    function clearAndSeedInterval(intervalIdx) {
+      state.currentIntervalIdx = intervalIdx;
+      state.intervalElapsedSec = 0;
+      state.motorcycles = [];
+      state.spawnAccumulator = 0;
+      state.gateArmAngles = [0, 0, 0];
+
+      const geo = getGeometry();
+      const data = EMPIRICAL_DATA[intervalIdx];
+      // Pre-populate realistic traffic on screen so jump presets immediately show the scenario
+      const initialCount = Math.round((data.arrivals / 253) * 19);
+      for (let i = 0; i < initialCount; i++) {
+        const lane = i % 3;
+        const exitLane = lane === 0 ? 0 : lane === 2 ? 1 : (i % 2);
+        const progress = 0.08 + (i / Math.max(1, initialCount)) * 0.85;
+        const x = geo.xSpawn + progress * (geo.xExitEnd - geo.xSpawn - 60);
+        const mockBike = { lane, exitLane };
+        const y = getTargetYForMotorcycle(mockBike, x, geo);
+        const speedFactor = data.arrivals > 205 && x > geo.xMergeStart && x < geo.xMergeThroat ? 0.34 : 0.88;
+        const desiredSpeed = simW * 0.165;
+
+        state.motorcycles.push({
+          id: state.nextVehicleId++,
+          lane,
+          exitLane,
+          x,
+          y,
+          angle: 0,
+          speed: desiredSpeed * speedFactor,
+          desiredSpeed,
+          braking: speedFactor < 0.5,
+          blinker: x > geo.xGateExit && x < geo.xMergeThroat,
+          gateTapped: x > geo.xGateBooth,
+          tapTimer: 0,
+          color: BIKE_COLORS[i % BIKE_COLORS.length],
+          helmetColor: HELMET_COLORS[(i * 3) % HELMET_COLORS.length],
+          length: 20,
+          width: 9
+        });
+      }
+      updateDashboardUI();
+      renderChart();
+    }
+
+    function updateSimulation(dt) {
+      if (!state.isPlaying) return;
+
+      const effectiveDt = dt * state.speedMultiplier;
+      state.blinkTimer += effectiveDt;
+      state.intervalElapsedSec += effectiveDt;
+
+      // Advance to next interval after 7 seconds (loop after Interval 10)
+      if (state.intervalElapsedSec >= INTERVAL_DURATION_SEC) {
+        state.intervalElapsedSec -= INTERVAL_DURATION_SEC;
+        state.currentIntervalIdx = (state.currentIntervalIdx + 1) % EMPIRICAL_DATA.length;
+      }
+
+      const currentData = EMPIRICAL_DATA[state.currentIntervalIdx];
+      const geo = getGeometry();
+
+      // Calculate exact empirical spawn rate (vehicles per second)
+      const targetVisualVehiclesInInterval = currentData.arrivals * VISUAL_SPAWN_SCALE;
+      const spawnRatePerSec = targetVisualVehiclesInInterval / INTERVAL_DURATION_SEC;
+
+      state.spawnAccumulator += spawnRatePerSec * effectiveDt;
+      while (state.spawnAccumulator >= 1) {
+        if (spawnMotorcycle(geo)) {
+          state.spawnAccumulator -= 1;
+        } else {
+          state.spawnAccumulator = 0.95; // Wait briefly for space
+          break;
+        }
+      }
+
+      // 2-lane exit throat capacity calibration:
+      // Calibrated so ~193-202 arrivals/15-min passes smoothly, while 207-253 arrivals/15-min
+      // creates 3-to-2 zipper-merge friction and realistic queuing in the merge zone.
+      const throatMaxSpeed = simW * 0.145;
+      const freeFlowSpeed = simW * 0.175;
+      const minSpacing = 27; // longitudinal safe headway in px
+
+      // Reset gate active indicators
+      const gateOccupied = [false, false, false];
+
+      // Sort vehicles front-to-back (descending X) for longitudinal car-following
+      state.motorcycles.sort((a, b) => b.x - a.x);
+
+      let mergeZoneVehicles = 0;
+      let mergeSpeedSum = 0;
+      let queuedInMerge = 0;
+
+      for (let i = 0; i < state.motorcycles.length; i++) {
+        const m = state.motorcycles[i];
+        const prevSpeed = m.speed;
+
+        // 1. Determine local road speed limit by zone
+        let localMaxSpeed = freeFlowSpeed;
+
+        // Approaching Gate Booth: smooth brisk tap-in (3 gates have 540 capacity -> never backs up)
+        const distToGate = geo.xGateBooth - m.x;
+        if (distToGate > -10 && distToGate < 34) {
+          gateOccupied[m.lane] = true;
+          if (!m.gateTapped && Math.abs(distToGate) < 12) {
+            m.tapTimer += effectiveDt;
+            localMaxSpeed = freeFlowSpeed * 0.52; // Quick RFID/card tap without stopping dead
+            if (m.tapTimer > 0.12) {
+              m.gateTapped = true;
+            }
+          } else {
+            localMaxSpeed = freeFlowSpeed * 0.78;
+          }
+        }
+
+        // Entering 3-to-2 Bottleneck Merge Zone
+        if (m.x >= geo.xMergeStart - 15 && m.x <= geo.xMergeThroat + 25) {
+          // Middle lane (Gate 2) experiences zipper-merge hesitation as it splits into upper/lower exit lanes,
+          // while outer lanes (Gate 1 & Gate 3) also adjust laterally to align with the 2 exit lanes
+          const zipperHesitation = (m.lane === 1 && m.x < geo.xMergeThroat) ? 0.80 : 0.90;
+          localMaxSpeed = throatMaxSpeed * zipperHesitation;
+        } else if (m.x > geo.xMergeThroat + 25) {
+          // Exiting 2-lane road downstream
+          localMaxSpeed = throatMaxSpeed * 1.10;
+        }
+
+        // 2. Find closest leading vehicle in the same stream (or merging conflict stream)
+        let minGap = Infinity;
+        let leaderSpeed = localMaxSpeed;
+
+        for (let j = 0; j < i; j++) {
+          const other = state.motorcycles[j];
+          const dx = other.x - m.x;
+          if (dx <= 0 || dx > 95) continue;
+
+          // Lateral conflict check:
+          // - Before merge zone: vehicles interact within the same gate lane
+          // - Inside merge zone: vehicles with close lateral Y or converging to the same exit lane interact
+          // - After merge throat: vehicles interact within the same exit lane (upper vs lower)
+          const dy = Math.abs(other.y - m.y);
+          const sameGateLane = (other.lane === m.lane) && (m.x < geo.xMergeStart);
+          const inMergeConflict = (m.x >= geo.xMergeStart - 12 && m.x <= geo.xMergeThroat + 8) &&
+            (dy < geo.exitLaneGap * 0.72 || other.exitLane === m.exitLane);
+          const sameExitLane = (m.x > geo.xMergeThroat + 8) && (other.exitLane === m.exitLane);
+
+          if (sameGateLane || inMergeConflict || sameExitLane) {
+            if (dx < minGap) {
+              minGap = dx;
+              leaderSpeed = other.speed;
+            }
+          }
+        }
+
+        // 3. Intelligent Driver Model (IDM-inspired) longitudinal acceleration
+        let targetSpeed = Math.min(m.desiredSpeed, localMaxSpeed);
+
+        if (minGap < Infinity) {
+          const desiredHeadway = minSpacing + m.speed * 0.23;
+          if (minGap < desiredHeadway) {
+            const gapRatio = Math.max(0, (minGap - 19) / (desiredHeadway - 19));
+            // Smoothly match or drop below leader speed when gap tightens
+            targetSpeed = Math.min(targetSpeed, leaderSpeed * gapRatio * 0.92);
+          }
+        }
+
+        // Apply acceleration / braking
+        const accelRate = targetSpeed < m.speed ? 260 : 125;
+        if (m.speed < targetSpeed) {
+          m.speed = Math.min(targetSpeed, m.speed + accelRate * effectiveDt);
+        } else {
+          m.speed = Math.max(targetSpeed, m.speed - accelRate * effectiveDt);
+        }
+
+        // Brake lights illuminate when decelerating noticeably or crawling in queue
+        m.braking = (m.speed < prevSpeed - 8 * effectiveDt) || (m.speed < throatMaxSpeed * 0.48 && m.x > geo.xGateExit);
+
+        // Turn signals blink during 3-to-2 lateral merge adjustment
+        m.blinker = (m.x > geo.xGateExit) && (m.x < geo.xMergeThroat + 8);
+
+        // 4. Advance position & compute steering angle
+        const prevY = m.y;
+        m.x += m.speed * effectiveDt;
+        const targetY = getTargetYForMotorcycle(m, m.x, geo);
+        m.y += (targetY - m.y) * Math.min(1, effectiveDt * 12);
+
+        const moveDx = Math.max(0.1, m.speed * effectiveDt);
+        const moveDy = m.y - prevY;
+        const targetAngle = Math.atan2(moveDy, moveDx);
+        m.angle += (targetAngle - m.angle) * Math.min(1, effectiveDt * 14);
+
+        // Track telemetry in the Bottleneck Merge Zone
+        if (m.x >= geo.xMergeStart - 20 && m.x <= geo.xMergeThroat + 15) {
+          mergeZoneVehicles++;
+          mergeSpeedSum += m.speed;
+          if (m.speed < throatMaxSpeed * 0.56) {
+            queuedInMerge++;
+          }
+        }
+      }
+
+      // Remove motorcycles that exited right side of screen
+      state.motorcycles = state.motorcycles.filter(m => m.x < geo.xExitEnd);
+
+      // Animate barrier gate arms smoothly
+      for (let g = 0; g < 3; g++) {
+        const targetArm = gateOccupied[g] ? 1 : 0;
+        const armSpeed = targetArm > state.gateArmAngles[g] ? 10 : 5;
+        state.gateArmAngles[g] += (targetArm - state.gateArmAngles[g]) * Math.min(1, effectiveDt * armSpeed);
+      }
+
+      // Compute smoothed merge congestion metrics
+      const rawDensity = Math.min(1, (mergeZoneVehicles / 14) * 0.65 + (queuedInMerge / 8) * 0.55);
+      state.mergeDensityScore += (rawDensity - state.mergeDensityScore) * Math.min(1, effectiveDt * 3.5);
+
+      const rawAvgSpeedKmh = mergeZoneVehicles > 0
+        ? Math.max(4.5, Math.min(26.5, (mergeSpeedSum / mergeZoneVehicles / freeFlowSpeed) * 26.5))
+        : 26.0;
+      state.mergeAvgSpeedKmh += (rawAvgSpeedKmh - state.mergeAvgSpeedKmh) * Math.min(1, effectiveDt * 4.0);
+      state.queuedVehiclesCount = queuedInMerge;
+
+      updateDashboardUI();
+    }
+
+    /**
+     * ============================================================================
+     * RENDERING: 2D TOP-DOWN SIMULATION CANVAS
+     * ============================================================================
+     */
+    function renderSimulation() {
+      const geo = getGeometry();
+      simCtx.clearRect(0, 0, simW, simH);
+
+      // 1. Campus Perimeter / Grassy Verge Background
+      const bgGrad = simCtx.createLinearGradient(0, 0, 0, simH);
+      bgGrad.addColorStop(0, "#0b1523");
+      bgGrad.addColorStop(0.5, "#0f1e2e");
+      bgGrad.addColorStop(1, "#0b1523");
+      simCtx.fillStyle = bgGrad;
+      simCtx.fillRect(0, 0, simW, simH);
+
+      // Subtle architectural grid lines on campus grounds
+      simCtx.strokeStyle = "rgba(148, 163, 184, 0.04)";
+      simCtx.lineWidth = 1;
+      const gridStep = 36;
+      for (let gx = 0; gx < simW; gx += gridStep) {
+        simCtx.beginPath();
+        simCtx.moveTo(gx, 0);
+        simCtx.lineTo(gx, simH);
+        simCtx.stroke();
+      }
+      for (let gy = 0; gy < simH; gy += gridStep) {
+        simCtx.beginPath();
+        simCtx.moveTo(0, gy);
+        simCtx.lineTo(simW, gy);
+        simCtx.stroke();
+      }
+
+      // Stylized campus trees/landscaping along top & bottom edges
+      drawCampusGreenery(geo);
+
+      // 2. Asphalt Road Polygon (Wide Parking Exit -> 3 Gates -> Tapered Merge -> 2 Parallel Exit Lanes)
+      const topWideY = geo.laneYs[0] - geo.singleLaneHalfW - 8;
+      const botWideY = geo.laneYs[2] + geo.singleLaneHalfW + 8;
+      const topNarrowY = geo.exitLaneYs[0] - geo.singleLaneHalfW - 5;
+      const botNarrowY = geo.exitLaneYs[1] + geo.singleLaneHalfW + 5;
+
+      // Outer Concrete Curb / Sidewalk Border
+      simCtx.beginPath();
+      simCtx.moveTo(-10, topWideY - 7);
+      simCtx.lineTo(geo.xMergeStart, topWideY - 7);
+      simCtx.lineTo(geo.xMergeThroat, topNarrowY - 7);
+      simCtx.lineTo(simW + 10, topNarrowY - 7);
+      simCtx.lineTo(simW + 10, botNarrowY + 7);
+      simCtx.lineTo(geo.xMergeThroat, botNarrowY + 7);
+      simCtx.lineTo(geo.xMergeStart, botWideY + 7);
+      simCtx.lineTo(-10, botWideY + 7);
+      simCtx.closePath();
+      simCtx.fillStyle = "#334155";
+      simCtx.fill();
+
+      // Main Dark Asphalt Surface
+      simCtx.beginPath();
+      simCtx.moveTo(-10, topWideY);
+      simCtx.lineTo(geo.xMergeStart, topWideY);
+      simCtx.lineTo(geo.xMergeThroat, topNarrowY);
+      simCtx.lineTo(simW + 10, topNarrowY);
+      simCtx.lineTo(simW + 10, botNarrowY);
+      simCtx.lineTo(geo.xMergeThroat, botNarrowY);
+      simCtx.lineTo(geo.xMergeStart, botWideY);
+      simCtx.lineTo(-10, botWideY);
+      simCtx.closePath();
+      simCtx.fillStyle = "#1e293b";
+      simCtx.fill();
+
+      // Edge White Road Lines
+      simCtx.strokeStyle = "rgba(248, 250, 252, 0.65)";
+      simCtx.lineWidth = 2;
+      simCtx.beginPath();
+      simCtx.moveTo(-10, topWideY + 2);
+      simCtx.lineTo(geo.xMergeStart, topWideY + 2);
+      simCtx.lineTo(geo.xMergeThroat, topNarrowY + 2);
+      simCtx.lineTo(simW + 10, topNarrowY + 2);
+      simCtx.stroke();
+
+      simCtx.beginPath();
+      simCtx.moveTo(-10, botWideY - 2);
+      simCtx.lineTo(geo.xMergeStart, botWideY - 2);
+      simCtx.lineTo(geo.xMergeThroat, botNarrowY - 2);
+      simCtx.lineTo(simW + 10, botNarrowY - 2);
+      simCtx.stroke();
+
+      // 3. Dynamic Translucent Red Congestion Heatmap Overlay in Merge Zone
+      drawMergeHeatmap(geo);
+
+      // 4. Lane Dividers, Directional Arrows & Funnel Markings (3 -> 2 Lanes)
+      drawRoadMarkings(geo);
+
+      // 5. Three Parallel Gate Islands, Card Readers & Animated Barrier Arms
+      drawGateInfrastructure(geo);
+
+      // 6. Orange Traffic Cones Funneling 3 Lanes -> 2 Lanes
+      drawTrafficCones(geo, topWideY, botWideY, topNarrowY, botNarrowY);
+
+      // 7. Zone Architectural Labels on Road Surface
+      drawZoneLabels(geo, topWideY, botWideY, botNarrowY);
+
+      // 8. Motorcycles (Sorted by Y for subtle natural depth overlap)
+      const sortedForRender = [...state.motorcycles].sort((a, b) => a.y - b.y);
+      for (const m of sortedForRender) {
+        drawMotorcycle(m);
+      }
+    }
+
+    function drawCampusGreenery(geo) {
+      const treePositions = [
+        { x: simW * 0.08, y: simH * 0.14, r: 16 },
+        { x: simW * 0.22, y: simH * 0.12, r: 19 },
+        { x: simW * 0.42, y: simH * 0.15, r: 15 },
+        { x: simW * 0.78, y: simH * 0.18, r: 18 },
+        { x: simW * 0.91, y: simH * 0.16, r: 14 },
+        { x: simW * 0.46, y: simH * 0.87, r: 17 },
+        { x: simW * 0.75, y: simH * 0.85, r: 20 },
+        { x: simW * 0.89, y: simH * 0.86, r: 15 }
+      ];
+      for (const t of treePositions) {
+        if (t.y > geo.laneYs[0] - 55 && t.y < geo.laneYs[2] + 55) continue;
+        simCtx.beginPath();
+        simCtx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+        simCtx.fillStyle = "rgba(16, 185, 129, 0.10)";
+        simCtx.fill();
+        simCtx.strokeStyle = "rgba(52, 211, 153, 0.18)";
+        simCtx.lineWidth = 1.5;
+        simCtx.stroke();
+      }
+    }
+
+    function drawMergeHeatmap(geo) {
+      const intensity = Math.max(0.05, Math.min(1, state.mergeDensityScore));
+      const mergeCenterX = (geo.xMergeStart + geo.xMergeThroat) * 0.52;
+      const radiusX = (geo.xMergeThroat - geo.xMergeStart) * 0.68;
+      const radiusY = geo.laneGap * 1.55;
+
+      simCtx.save();
+      simCtx.translate(mergeCenterX, geo.centerY);
+      simCtx.scale(1, radiusY / radiusX);
+
+      const grad = simCtx.createRadialGradient(0, 0, radiusX * 0.08, 0, 0, radiusX);
+      const alphaCore = (0.12 + intensity * 0.46).toFixed(3);
+      const alphaMid = (0.05 + intensity * 0.24).toFixed(3);
+
+      grad.addColorStop(0, `rgba(239, 68, 68, ${alphaCore})`);
+      grad.addColorStop(0.55, `rgba(220, 38, 38, ${alphaMid})`);
+      grad.addColorStop(1, "rgba(239, 68, 68, 0)");
+
+      simCtx.fillStyle = grad;
+      simCtx.beginPath();
+      simCtx.arc(0, 0, radiusX, 0, Math.PI * 2);
+      simCtx.fill();
+      simCtx.restore();
+    }
+
+    function drawRoadMarkings(geo) {
+      // Dashed lane dividers between the 3 lanes before the merge zone
+      simCtx.strokeStyle = "rgba(226, 232, 240, 0.45)";
+      simCtx.lineWidth = 1.8;
+      simCtx.setLineDash([10, 10]);
+
+      const divY1 = (geo.laneYs[0] + geo.laneYs[1]) * 0.5;
+      const divY2 = (geo.laneYs[1] + geo.laneYs[2]) * 0.5;
+
+      // Approach dashes (3 lanes)
+      simCtx.beginPath();
+      simCtx.moveTo(10, divY1);
+      simCtx.lineTo(geo.xGateBooth - 25, divY1);
+      simCtx.moveTo(10, divY2);
+      simCtx.lineTo(geo.xGateBooth - 25, divY2);
+      simCtx.stroke();
+
+      // Converging dashed funnel guidelines in Merge Zone (3 lanes tapering into 2 exit lanes)
+      simCtx.strokeStyle = "rgba(251, 191, 36, 0.45)";
+      simCtx.setLineDash([8, 8]);
+      simCtx.beginPath();
+      simCtx.moveTo(geo.xGateExit + 6, divY1);
+      simCtx.lineTo(geo.xMergeThroat - 12, geo.centerY - 3);
+      simCtx.moveTo(geo.xGateExit + 6, divY2);
+      simCtx.lineTo(geo.xMergeThroat - 12, geo.centerY + 3);
+      simCtx.stroke();
+
+      // 2-lane exit road center divider line (separating upper and lower exit lanes)
+      simCtx.strokeStyle = "rgba(248, 250, 252, 0.55)";
+      simCtx.lineWidth = 2;
+      simCtx.setLineDash([14, 12]);
+      simCtx.beginPath();
+      simCtx.moveTo(geo.xMergeThroat - 4, geo.centerY);
+      simCtx.lineTo(simW, geo.centerY);
+      simCtx.stroke();
+
+      simCtx.setLineDash([]);
+
+      // White directional arrows painted on asphalt (3 gate lanes)
+      for (let i = 0; i < 3; i++) {
+        drawAsphaltArrow(geo.xApproachSplit * 0.65, geo.laneYs[i], 0);
+      }
+      // Funnel arrows pointing gently toward the 2 exit lanes
+      drawAsphaltArrow((geo.xMergeStart + geo.xMergeThroat) * 0.46, geo.laneYs[0] * 0.68 + geo.exitLaneYs[0] * 0.32, 0.14);
+      drawAsphaltArrow((geo.xMergeStart + geo.xMergeThroat) * 0.46, geo.laneYs[2] * 0.68 + geo.exitLaneYs[1] * 0.32, -0.14);
+
+      // Exit road directional arrows in BOTH parallel exit lanes (Upper & Lower)
+      const exitArrowX1 = geo.xMergeThroat + (simW - geo.xMergeThroat) * 0.32;
+      const exitArrowX2 = geo.xMergeThroat + (simW - geo.xMergeThroat) * 0.72;
+      for (const laneY of geo.exitLaneYs) {
+        drawAsphaltArrow(exitArrowX1, laneY, 0);
+        drawAsphaltArrow(exitArrowX2, laneY, 0);
+      }
+    }
+
+    function drawAsphaltArrow(x, y, angle) {
+      simCtx.save();
+      simCtx.translate(x, y);
+      simCtx.rotate(angle);
+      simCtx.fillStyle = "rgba(226, 232, 240, 0.28)";
+      simCtx.beginPath();
+      simCtx.moveTo(-10, -2.2);
+      simCtx.lineTo(3, -2.2);
+      simCtx.lineTo(3, -5.5);
+      simCtx.lineTo(12, 0);
+      simCtx.lineTo(3, 5.5);
+      simCtx.lineTo(3, 2.2);
+      simCtx.lineTo(-10, 2.2);
+      simCtx.closePath();
+      simCtx.fill();
+      simCtx.restore();
+    }
+
+    function drawGateInfrastructure(geo) {
+      const islandStartX = geo.xGateBooth - 24;
+      const islandEndX = geo.xGateExit;
+      const islandW = islandEndX - islandStartX;
+      const islandH = 12;
+
+      // Divider islands between lanes and outer booths
+      const islandYs = [
+        geo.laneYs[0] - geo.laneGap * 0.5 - islandH * 0.5,
+        (geo.laneYs[0] + geo.laneYs[1]) * 0.5 - islandH * 0.5,
+        (geo.laneYs[1] + geo.laneYs[2]) * 0.5 - islandH * 0.5,
+        geo.laneYs[2] + geo.laneGap * 0.5 - islandH * 0.5
+      ];
+
+      for (const iy of islandYs) {
+        simCtx.fillStyle = "#475569";
+        simCtx.beginPath();
+        simCtx.roundRect(islandStartX, iy, islandW, islandH, 6);
+        simCtx.fill();
+
+        simCtx.strokeStyle = "#94a3b8";
+        simCtx.lineWidth = 1;
+        simCtx.stroke();
+      }
+
+      // Draw each of the 3 Gate Booths, RFID Readers, and Animated Barrier Arms
+      for (let g = 0; g < 3; g++) {
+        const laneY = geo.laneYs[g];
+        const boothY = laneY - geo.laneGap * 0.5;
+
+        // Card / RFID Reader Kiosk
+        simCtx.fillStyle = "#0ea5e9";
+        simCtx.beginPath();
+        simCtx.roundRect(geo.xGateBooth - 7, boothY - 4, 14, 8, 2.5);
+        simCtx.fill();
+
+        // Gate Label ("G1", "G2", "G3")
+        simCtx.fillStyle = "#e2e8f0";
+        simCtx.font = "bold 9px 'JetBrains Mono', monospace";
+        simCtx.textAlign = "center";
+        simCtx.fillText(`G${g + 1}`, geo.xGateBooth - 16, laneY + 3);
+
+        // Animated Red/White Barrier Arm
+        const openRatio = state.gateArmAngles[g];
+        const armLength = geo.laneGap * 0.72;
+        const armAngle = -openRatio * (Math.PI * 0.44);
+
+        simCtx.save();
+        simCtx.translate(geo.xGateBooth + 4, boothY + 3);
+        simCtx.rotate(armAngle);
+
+        // Barrier arm base
+        simCtx.fillStyle = "#f8fafc";
+        simCtx.fillRect(-1.5, 0, 3.2, armLength);
+
+        // Alternating red stripes
+        simCtx.fillStyle = "#ef4444";
+        for (let sy = 3; sy < armLength - 2; sy += 8) {
+          simCtx.fillRect(-1.5, sy, 3.2, 4);
+        }
+        simCtx.restore();
+      }
+    }
+
+    function drawTrafficCones(geo, topWideY, botWideY, topNarrowY, botNarrowY) {
+      const coneCount = 8;
+      for (let i = 0; i <= coneCount; i++) {
+        const t = i / coneCount;
+        const cx = geo.xMergeStart + t * (geo.xMergeThroat - geo.xMergeStart);
+        const cyTop = topWideY + t * (topNarrowY - topWideY) + 5;
+        const cyBot = botWideY + t * (botNarrowY - botWideY) - 5;
+
+        drawSingleCone(cx, cyTop);
+        drawSingleCone(cx, cyBot);
+      }
+    }
+
+    function drawSingleCone(x, y) {
+      // Cone shadow
+      simCtx.beginPath();
+      simCtx.arc(x + 1.5, y + 2, 4.5, 0, Math.PI * 2);
+      simCtx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      simCtx.fill();
+
+      // Orange cone base
+      simCtx.beginPath();
+      simCtx.arc(x, y, 4.3, 0, Math.PI * 2);
+      simCtx.fillStyle = "#f97316";
+      simCtx.fill();
+
+      // Reflective white collar
+      simCtx.beginPath();
+      simCtx.arc(x, y, 2.3, 0, Math.PI * 2);
+      simCtx.fillStyle = "#f8fafc";
+      simCtx.fill();
+
+      // Orange tip
+      simCtx.beginPath();
+      simCtx.arc(x, y, 1.1, 0, Math.PI * 2);
+      simCtx.fillStyle = "#ea580c";
+      simCtx.fill();
+    }
+
+    function drawZoneLabels(geo, topWideY, botWideY, botNarrowY) {
+      simCtx.save();
+      simCtx.font = "600 10px 'Inter', sans-serif";
+      simCtx.textAlign = "center";
+
+      // Left Zone Label
+      simCtx.fillStyle = "rgba(148, 163, 184, 0.85)";
+      simCtx.fillText("AREA PARKIR → 3 GATE KELUAR", geo.xGateBooth * 0.72, botWideY + 22);
+
+      // Center Bottleneck Zone Label
+      simCtx.fillStyle = "rgba(251, 191, 36, 0.9)";
+      simCtx.fillText("ZONA PENYEMPITAN (3 LAJUR → 2 LAJUR)", (geo.xMergeStart + geo.xMergeThroat) * 0.5, botWideY + 22);
+
+      // Right 2-Lane Exit Label
+      simCtx.fillStyle = "rgba(148, 163, 184, 0.85)";
+      simCtx.fillText("JALAN KELUAR (2 LAJUR)", geo.xMergeThroat + (simW - geo.xMergeThroat) * 0.5, botNarrowY + 22);
+
+      simCtx.restore();
+    }
+
+    function drawMotorcycle(m) {
+      simCtx.save();
+      simCtx.translate(m.x, m.y);
+      simCtx.rotate(m.angle);
+
+      // Subtle ground shadow
+      simCtx.fillStyle = "rgba(0, 0, 0, 0.42)";
+      simCtx.beginPath();
+      simCtx.ellipse(1, 2.5, m.length * 0.52, m.width * 0.56, 0, 0, Math.PI * 2);
+      simCtx.fill();
+
+      // Front & Rear Tires
+      simCtx.fillStyle = "#090d16";
+      simCtx.fillRect(-m.length * 0.52, -2, 5, 4);
+      simCtx.fillRect(m.length * 0.28, -2, 5, 4);
+
+      // Motorcycle Fairing / Body
+      simCtx.fillStyle = m.color;
+      simCtx.beginPath();
+      simCtx.roundRect(-m.length * 0.42, -m.width * 0.45, m.length * 0.82, m.width * 0.9, 3.5);
+      simCtx.fill();
+
+      // Handlebars
+      simCtx.strokeStyle = "#cbd5e1";
+      simCtx.lineWidth = 1.6;
+      simCtx.beginPath();
+      simCtx.moveTo(m.length * 0.16, -m.width * 0.62);
+      simCtx.lineTo(m.length * 0.16, m.width * 0.62);
+      simCtx.stroke();
+
+      // Rider Shoulders & Helmet (Top-down)
+      simCtx.fillStyle = "#1e293b";
+      simCtx.beginPath();
+      simCtx.ellipse(-1, 0, 4.2, 5.2, 0, 0, Math.PI * 2);
+      simCtx.fill();
+
+      simCtx.fillStyle = m.helmetColor;
+      simCtx.beginPath();
+      simCtx.arc(0.5, 0, 3.6, 0, Math.PI * 2);
+      simCtx.fill();
+      // Helmet visor
+      simCtx.fillStyle = "#0f172a";
+      simCtx.beginPath();
+      simCtx.arc(2.2, 0, 2.1, -0.7, 0.7);
+      simCtx.fill();
+
+      // Warm Headlight Cone
+      simCtx.fillStyle = "rgba(254, 249, 195, 0.16)";
+      simCtx.beginPath();
+      simCtx.moveTo(m.length * 0.45, -1.5);
+      simCtx.lineTo(m.length * 0.45 + 16, -5.5);
+      simCtx.lineTo(m.length * 0.45 + 16, 5.5);
+      simCtx.lineTo(m.length * 0.45, 1.5);
+      simCtx.closePath();
+      simCtx.fill();
+
+      // Red Brake Light (Glowing when decelerating or queued)
+      if (m.braking) {
+        simCtx.fillStyle = "#ff2a2a";
+        simCtx.shadowColor = "#ff2a2a";
+        simCtx.shadowBlur = 7;
+        simCtx.fillRect(-m.length * 0.48, -3.2, 2.6, 6.4);
+        simCtx.shadowBlur = 0;
+      } else {
+        simCtx.fillStyle = "#991b1b";
+        simCtx.fillRect(-m.length * 0.46, -2.5, 1.8, 5);
+      }
+      // Yellow/Amber Turn Signal (Blinking when merging inward/outward in the 3-to-2 funnel)
+      const blinkOn = Math.floor(state.blinkTimer * 7) % 2 === 0;
+      if (m.blinker && blinkOn) {
+        simCtx.fillStyle = "#ffb703";
+        simCtx.shadowColor = "#ffb703";
+        simCtx.shadowBlur = 6;
+        // Blink toward target exit lane direction
+        const mergingDown = (m.lane === 0) || (m.lane === 1 && m.exitLane === 1);
+        const signalY = mergingDown ? m.width * 0.48 : -m.width * 0.48 - 2;
+        simCtx.fillRect(m.length * 0.25, signalY, 2.5, 2.2);
+        simCtx.fillRect(-m.length * 0.38, signalY, 2.5, 2.2);
+        simCtx.shadowBlur = 0;
+      }
+
+      simCtx.restore();
+    }
+
+    /**
+     * ============================================================================
+     * SYNCHRONIZED ANALYTICS BAR + LINE COMBO CHART (BOTTOM 35%)
+     * ============================================================================
+     */
+    function renderChart() {
+      if (chartW <= 0 || chartH <= 0) return;
+      chartCtx.clearRect(0, 0, chartW, chartH);
+
+      const padLeft = 38;
+      const padRight = 38;
+      const padTop = 22;
+      const padBottom = 22;
+
+      const plotW = chartW - padLeft - padRight;
+      const plotH = chartH - padTop - padBottom;
+      if (plotW <= 10 || plotH <= 10) return;
+
+      const maxArrivals = 300;
+      const maxUtil = 60; // % scale on right axis so 46.85% sits cleanly near top
+
+      // Horizontal Grid Lines & Axis Labels
+      chartCtx.font = "500 10px 'JetBrains Mono', monospace";
+      const gridSteps = [0, 100, 200, 300];
+      for (const val of gridSteps) {
+        const y = padTop + plotH - (val / maxArrivals) * plotH;
+        chartCtx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+        chartCtx.lineWidth = 1;
+        chartCtx.beginPath();
+        chartCtx.moveTo(padLeft, y);
+        chartCtx.lineTo(padLeft + plotW, y);
+        chartCtx.stroke();
+
+        // Left Y-axis (Arrivals)
+        chartCtx.fillStyle = "#94a3b8";
+        chartCtx.textAlign = "right";
+        chartCtx.fillText(val.toString(), padLeft - 6, y + 3);
+
+        // Right Y-axis (Utilization %)
+        const utilTick = Math.round((val / maxArrivals) * maxUtil);
+        chartCtx.fillStyle = "#fbbf24";
+        chartCtx.textAlign = "left";
+        chartCtx.fillText(`${utilTick}%`, padLeft + plotW + 6, y + 3);
+      }
+
+      // Single-lane bottleneck threshold reference line (~205 arrivals)
+      const thresholdY = padTop + plotH - (205 / maxArrivals) * plotH;
+      chartCtx.save();
+      chartCtx.strokeStyle = "rgba(244, 63, 94, 0.5)";
+      chartCtx.setLineDash([4, 4]);
+      chartCtx.lineWidth = 1.2;
+      chartCtx.beginPath();
+      chartCtx.moveTo(padLeft, thresholdY);
+      chartCtx.lineTo(padLeft + plotW, thresholdY);
+      chartCtx.stroke();
+      chartCtx.restore();
+
+      const slotW = plotW / EMPIRICAL_DATA.length;
+      const barW = Math.min(38, slotW * 0.56);
+      barHitboxes = [];
+
+      const linePoints = [];
+
+      // Draw Bars for each of the 10 intervals
+      EMPIRICAL_DATA.forEach((d, idx) => {
+        const centerX = padLeft + slotW * (idx + 0.5);
+        const barX = centerX - barW * 0.5;
+        const barH = (d.arrivals / maxArrivals) * plotH;
+        const barY = padTop + plotH - barH;
+
+        const isActive = idx === state.currentIntervalIdx;
+        const isHovered = idx === state.hoveredBarIdx;
+        const isBottleneckInterval = d.arrivals >= 207; // Intervals 3 to 7
+
+        barHitboxes.push({
+          idx,
+          x: padLeft + slotW * idx,
+          y: padTop,
+          w: slotW,
+          h: plotH + padBottom
+        });
+
+        // Active Interval Column Highlight Background
+        if (isActive) {
+          chartCtx.fillStyle = "rgba(56, 189, 248, 0.10)";
+          chartCtx.beginPath();
+          chartCtx.roundRect(padLeft + slotW * idx + 2, padTop - 4, slotW - 4, plotH + 6, 6);
+          chartCtx.fill();
+
+          chartCtx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+          chartCtx.lineWidth = 1.5;
+          chartCtx.stroke();
+        } else if (isHovered) {
+          chartCtx.fillStyle = "rgba(148, 163, 184, 0.08)";
+          chartCtx.fillRect(padLeft + slotW * idx + 2, padTop - 2, slotW - 4, plotH + 4);
+        }
+
+        // Bar Gradient Fill
+        const barGrad = chartCtx.createLinearGradient(0, barY, 0, padTop + plotH);
+        if (isBottleneckInterval) {
+          barGrad.addColorStop(0, isActive ? "#fb7185" : "#e11d48");
+          barGrad.addColorStop(1, "rgba(159, 18, 57, 0.45)");
+        } else {
+          barGrad.addColorStop(0, isActive ? "#38bdf8" : "#0284c7");
+          barGrad.addColorStop(1, "rgba(7, 89, 133, 0.45)");
+        }
+
+        chartCtx.fillStyle = barGrad;
+        chartCtx.beginPath();
+        chartCtx.roundRect(barX, barY, barW, barH, [4, 4, 0, 0]);
+        chartCtx.fill();
+
+        if (isActive) {
+          chartCtx.strokeStyle = "#f8fafc";
+          chartCtx.lineWidth = 1.5;
+          chartCtx.stroke();
+
+          // Live progress bar at bottom of active slot
+          const prog = Math.min(1, state.intervalElapsedSec / INTERVAL_DURATION_SEC);
+          chartCtx.fillStyle = "#38bdf8";
+          chartCtx.fillRect(barX, padTop + plotH - 3, barW * prog, 3);
+        }
+
+        // Arrival count label above bar
+        chartCtx.fillStyle = isActive ? "#ffffff" : "#cbd5e1";
+        chartCtx.font = isActive ? "bold 10px 'JetBrains Mono', monospace" : "600 9.5px 'JetBrains Mono', monospace";
+        chartCtx.textAlign = "center";
+        chartCtx.fillText(d.arrivals.toString(), centerX, barY - 5);
+
+        // Peak tag ("Puncak 1" / "Puncak 2")
+        if (d.peak) {
+          chartCtx.fillStyle = "#fda4af";
+          chartCtx.font = "bold 8.5px 'Inter', sans-serif";
+          chartCtx.fillText(d.peak, centerX, barY - 15);
+        }
+
+        // X-Axis Time Label
+        chartCtx.fillStyle = isActive ? "#38bdf8" : "#94a3b8";
+        chartCtx.font = isActive ? "bold 9.5px 'JetBrains Mono', monospace" : "500 9px 'JetBrains Mono', monospace";
+        const shortLabel = chartW < 640 ? d.label.split("-")[0] : d.label;
+        chartCtx.fillText(shortLabel, centerX, padTop + plotH + 15);
+
+        // Store point for Utilization Line Overlay
+        const utilY = padTop + plotH - (d.utilization / maxUtil) * plotH;
+        linePoints.push({ x: centerX, y: utilY, active: isActive });
+      });
+
+      // Draw Overlaid Gate Utilization Line (%)
+      chartCtx.strokeStyle = "#fbbf24";
+      chartCtx.lineWidth = 2.2;
+      chartCtx.beginPath();
+      linePoints.forEach((pt, idx) => {
+        if (idx === 0) chartCtx.moveTo(pt.x, pt.y);
+        else chartCtx.lineTo(pt.x, pt.y);
+      });
+      chartCtx.stroke();
+
+      // Draw Utilization Points
+      linePoints.forEach((pt) => {
+        chartCtx.beginPath();
+        chartCtx.arc(pt.x, pt.y, pt.active ? 4.5 : 3.2, 0, Math.PI * 2);
+        chartCtx.fillStyle = pt.active ? "#ffffff" : "#fbbf24";
+        chartCtx.fill();
+        chartCtx.strokeStyle = "#0f172a";
+        chartCtx.lineWidth = 1.5;
+        chartCtx.stroke();
+      });
+    }
+
+    /**
+     * ============================================================================
+     * SYNCHRONIZED UI & DOM UPDATES
+     * ============================================================================
+     */
+    let lastRenderedIntervalIdx = -1;
+
+    function formatMinutesToClock(totalMinutes) {
+      const hrs = Math.floor(totalMinutes / 60);
+      const mins = Math.floor(totalMinutes % 60);
+      return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+    }
+
+    function updateDashboardUI() {
+      const d = EMPIRICAL_DATA[state.currentIntervalIdx];
+      const progress = Math.min(1, state.intervalElapsedSec / INTERVAL_DURATION_SEC);
+      const interpolatedMin = d.startMin + progress * (d.endMin - d.startMin);
+
+      // Header Clock & Interval Pill
+      document.getElementById("live-clock").textContent = formatMinutesToClock(interpolatedMin);
+      document.getElementById("interval-badge").textContent = `Interval ${d.id}/10 (${d.label})`;
+
+      // Gate Floating Badge (Always Aman since <= 46.85% of 540 capacity)
+      const utilStr = d.utilization.toFixed(2).replace(".", ",");
+      document.getElementById("gate-badge-text").textContent = `Utilisasi 3 Gate: ${utilStr}% (Aman)`;
+
+      // Merge Zone Dynamic Status Badge
+      const mergePill = document.getElementById("merge-badge-pill");
+      const mergeDot = document.getElementById("merge-badge-dot");
+      const mergeText = document.getElementById("merge-badge-text");
+
+      const isBottleneck = d.arrivals >= 207 || state.mergeDensityScore >= 0.56;
+      const isModerate = !isBottleneck && (d.arrivals >= 168 || state.mergeDensityScore >= 0.34);
+
+      if (isBottleneck) {
+        mergePill.className = "flex items-center gap-2 px-4 py-1.5 rounded-full bg-rose-950/90 backdrop-blur-md border border-rose-500 shadow-lg badge-bottleneck transition-colors duration-300";
+        mergeDot.className = "w-2.5 h-2.5 rounded-full bg-rose-400 animate-ping";
+        mergeText.className = "text-xs sm:text-sm font-bold text-rose-200 whitespace-nowrap";
+        mergeText.textContent = "Status Merge Zone: Bottleneck";
+      } else if (isModerate) {
+        mergePill.className = "flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-950/90 backdrop-blur-md border border-amber-500/70 shadow-lg transition-colors duration-300";
+        mergeDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+        mergeText.className = "text-xs sm:text-sm font-bold text-amber-200 whitespace-nowrap";
+        mergeText.textContent = "Status Merge Zone: Padat";
+      } else {
+        mergePill.className = "flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/90 backdrop-blur-md border border-emerald-500/50 shadow-lg transition-colors duration-300";
+        mergeDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+        mergeText.className = "text-xs sm:text-sm font-bold text-emerald-300 whitespace-nowrap";
+        mergeText.textContent = "Status Merge Zone: Lancar";
+      }
+
+      // Live Telemetry Overlay Card
+      document.getElementById("stat-arrivals").textContent = d.arrivals;
+      const speedEl = document.getElementById("stat-merge-speed");
+      speedEl.textContent = state.mergeAvgSpeedKmh.toFixed(1).replace(".", ",");
+      speedEl.className = isBottleneck ? "text-rose-400" : isModerate ? "text-amber-400" : "text-emerald-400";
+
+      const queueEl = document.getElementById("stat-queue");
+      queueEl.textContent = state.queuedVehiclesCount;
+      queueEl.className = state.queuedVehiclesCount >= 4 ? "text-rose-400" : state.queuedVehiclesCount > 0 ? "text-amber-300" : "text-slate-200";
+
+      // Side Empirical Comparison Bars
+      document.getElementById("bar-gate-label").textContent = `${utilStr}% (Aman)`;
+      document.getElementById("bar-gate-fill").style.width = `${Math.min(100, d.utilization)}%`;
+
+      const mergeLoadPct = Math.min(100, Math.round((d.arrivals / 205) * 100));
+      const barMergeLabel = document.getElementById("bar-merge-label");
+      const barMergeFill = document.getElementById("bar-merge-fill");
+      const analysisTag = document.getElementById("analysis-tag");
+
+      if (isBottleneck) {
+        barMergeLabel.textContent = `${mergeLoadPct}% (Overload / Bottleneck)`;
+        barMergeLabel.className = "font-mono-num font-bold text-rose-400";
+        barMergeFill.className = "h-full bg-rose-500 rounded-full transition-all duration-300";
+        analysisTag.textContent = "Bottleneck Aktif";
+        analysisTag.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40";
+      } else if (isModerate) {
+        barMergeLabel.textContent = `${mergeLoadPct}% (Padat Terkendali)`;
+        barMergeLabel.className = "font-mono-num font-bold text-amber-400";
+        barMergeFill.className = "h-full bg-amber-500 rounded-full transition-all duration-300";
+        analysisTag.textContent = "Arus Padat";
+        analysisTag.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+      } else {
+        barMergeLabel.textContent = `${mergeLoadPct}% (Lancar)`;
+        barMergeLabel.className = "font-mono-num font-bold text-emerald-400";
+        barMergeFill.className = "h-full bg-emerald-500 rounded-full transition-all duration-300";
+        analysisTag.textContent = "Kondisi Lancar";
+        analysisTag.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+      }
+      barMergeFill.style.width = `${mergeLoadPct}%`;
+
+      // Highlight active preset button when interval changes
+      if (lastRenderedIntervalIdx !== state.currentIntervalIdx) {
+        lastRenderedIntervalIdx = state.currentIntervalIdx;
+        document.querySelectorAll(".preset-btn").forEach((btn) => {
+          const jumpIdx = parseInt(btn.getAttribute("data-jump"), 10);
+          if (jumpIdx === state.currentIntervalIdx) {
+            btn.className = "preset-btn px-2 py-1 rounded-md font-medium bg-slate-800 text-sky-300 border border-sky-500/40 transition cursor-pointer whitespace-nowrap";
+          } else {
+            btn.className = "preset-btn px-2 py-1 rounded-md font-medium text-slate-300 hover:bg-slate-800 transition cursor-pointer whitespace-nowrap";
+          }
+        });
+      }
+    }
+
+    /**
+     * ============================================================================
+     * INTERACTIVE CONTROLS & EVENT LISTENERS
+     * ============================================================================
+     */
+    const btnPlayPause = document.getElementById("btn-play-pause");
+    const iconPause = document.getElementById("icon-pause");
+    const iconPlay = document.getElementById("icon-play");
+    const labelPlayPause = document.getElementById("label-play-pause");
+
+    btnPlayPause.addEventListener("click", () => {
+      state.isPlaying = !state.isPlaying;
+      if (state.isPlaying) {
+        iconPause.classList.remove("hidden");
+        iconPlay.classList.add("hidden");
+        labelPlayPause.textContent = "Jeda";
+        btnPlayPause.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white transition shadow-sm cursor-pointer";
+      } else {
+        iconPause.classList.add("hidden");
+        iconPlay.classList.remove("hidden");
+        labelPlayPause.textContent = "Mulai";
+        btnPlayPause.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 active:scale-95 text-white transition shadow-sm cursor-pointer";
+      }
+    });
+
+    document.getElementById("btn-restart").addEventListener("click", () => {
+      clearAndSeedInterval(0);
+    });
+
+    document.querySelectorAll(".speed-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.speedMultiplier = parseFloat(btn.getAttribute("data-speed"));
+        document.querySelectorAll(".speed-btn").forEach((b) => {
+          b.className = "speed-btn px-2 py-1 rounded-md font-mono-num font-semibold text-slate-300 hover:text-white transition cursor-pointer";
+        });
+        btn.className = "speed-btn px-2 py-1 rounded-md font-mono-num font-semibold bg-sky-600 text-white shadow-sm transition cursor-pointer";
+      });
+    });
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = parseInt(btn.getAttribute("data-jump"), 10);
+        clearAndSeedInterval(idx);
+      });
+    });
+
+    // Interactive Chart Clicking & Hovering
+    chartCanvas.addEventListener("mousemove", (e) => {
+      const rect = chartCanvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      let found = -1;
+      for (const box of barHitboxes) {
+        if (mx >= box.x && mx <= box.x + box.w && my >= box.y && my <= box.y + box.h) {
+          found = box.idx;
+          break;
+        }
+      }
+      if (state.hoveredBarIdx !== found) {
+        state.hoveredBarIdx = found;
+        renderChart();
+      }
+    });
+
+    chartCanvas.addEventListener("mouseleave", () => {
+      state.hoveredBarIdx = -1;
+      renderChart();
+    });
+
+    chartCanvas.addEventListener("click", (e) => {
+      const rect = chartCanvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      for (const box of barHitboxes) {
+        if (mx >= box.x && mx <= box.x + box.w && my >= box.y && my <= box.y + box.h) {
+          clearAndSeedInterval(box.idx);
+          break;
+        }
+      }
+    });
+
+    /**
+     * ============================================================================
+     * MAIN ANIMATION LOOP
+     * ============================================================================
+     */
+    let lastTimestamp = 0;
+
+    function mainLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      updateSimulation(dt);
+      renderSimulation();
+      renderChart();
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.addEventListener("resize", resizeCanvases);
+
+    // Observe container size changes reliably (especially inside split-pane / iframe previews)
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(() => resizeCanvases());
+      ro.observe(simContainer);
+      ro.observe(chartWrapper);
+    }
+
+    window.onload = function () {
+      resizeCanvases();
+      clearAndSeedInterval(0);
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+</body>
+</html>
